@@ -1,0 +1,10 @@
+# core — digital PDF extraction (all you need for text-based PDFs)
+pdfplumber>=0.10.0
+flask>=3.0.0
+
+# OCR — needed only for scanned PDFs or embedded images
+# no system install required, just pip install
+easyocr>=1.7.0           # reads text from images, downloads model on first run (~100MB)
+pymupdf>=1.23.0          # renders PDF pages to images (no Poppler/Ghostscript needed)
+opencv-python-headless>=4.8.0  # image preprocessing (find table regions, deskew)
+numpy>=1.24.0            # used by opencv

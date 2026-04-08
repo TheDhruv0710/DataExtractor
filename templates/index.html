@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Table Extractor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      color: #1e293b;
+      min-height: 100vh;
+      padding: 40px 16px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      color: #64748b;
+      font-size: 0.9rem;
+      margin-bottom: 28px;
+    }
+
+    .card {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .upload-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    input[type="file"] {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.9rem;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px 12px;
+      background: #f8fafc;
+      cursor: pointer;
+    }
+
+    input[type="file"]::-webkit-file-upload-button {
+      background: #e2e8f0;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      margin-right: 10px;
+    }
+
+    button {
+      padding: 9px 22px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    #extract-btn {
+      background: #2563eb;
+      color: white;
+      white-space: nowrap;
+    }
+
+    #extract-btn:disabled {
+      background: #93c5fd;
+      cursor: not-allowed;
+    }
+
+    #status {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: #64748b;
+      min-height: 20px;
+    }
+
+    #status.error { color: #dc2626; }
+    #status.success { color: #16a34a; }
+
+    #results { display: none; }
+
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+
+    .download-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .dl-btn {
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+      font-size: 0.85rem;
+      padding: 7px 16px;
+    }
+
+    .dl-btn:hover { background: #e2e8f0; }
+
+    .dl-btn.json-btn {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+    }
+
+    .dl-btn.json-btn:hover { background: #dbeafe; }
+
+    .preview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    #toggle-preview {
+      background: none;
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      font-size: 0.8rem;
+      padding: 4px 12px;
+      border-radius: 4px;
+    }
+
+    #toggle-preview:hover { background: #f1f5f9; }
+
+    #json-preview {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      padding: 18px;
+      border-radius: 8px;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 480px;
+      overflow-y: auto;
+    }
+
+    /* JSON syntax colors */
+    .jk { color: #93c5fd; }   /* key */
+    .js { color: #86efac; }   /* string value */
+    .jn { color: #fbbf24; }   /* number */
+    .jb { color: #f472b6; }   /* boolean */
+    .jl { color: #94a3b8; }   /* null */
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>PDF Table Extractor</h1>
+    <p class="subtitle">Upload a PDF to extract tables as JSON and CSV</p>
+
+    <div class="card">
+      <div class="upload-row">
+        <input type="file" id="pdf-input" accept=".pdf" />
+        <button id="extract-btn">Extract Tables</button>
+      </div>
+      <div id="status"></div>
+    </div>
+
+    <div id="results">
+      <div class="card">
+        <div class="section-title">Downloads</div>
+        <div class="download-row" id="download-row"></div>
+      </div>
+
+      <div class="card">
+        <div class="preview-header">
+          <span class="section-title" style="margin-bottom:0">JSON Preview</span>
+          <button id="toggle-preview">Collapse</button>
+        </div>
+        <pre id="json-preview"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const btn     = document.getElementById("extract-btn");
+    const input   = document.getElementById("pdf-input");
+    const status  = document.getElementById("status");
+    const results = document.getElementById("results");
+    const dlRow   = document.getElementById("download-row");
+    const preview = document.getElementById("json-preview");
+    const toggle  = document.getElementById("toggle-preview");
+
+    let previewVisible = true;
+
+    toggle.onclick = () => {
+      previewVisible = !previewVisible;
+      preview.style.display = previewVisible ? "block" : "none";
+      toggle.textContent = previewVisible ? "Collapse" : "Expand";
+    };
+
+    btn.onclick = async () => {
+      const file = input.files[0];
+      if (!file) { setStatus("Please select a PDF file.", "error"); return; }
+
+      btn.disabled = true;
+      results.style.display = "none";
+      setStatus("Processing...");
+
+      const form = new FormData();
+      form.append("pdf", file);
+
+      try {
+        const res  = await fetch("/upload", { method: "POST", body: form });
+        const data = await res.json();
+
+        if (data.error) {
+          setStatus("Error: " + data.error, "error");
+          return;
+        }
+
+        setStatus(`Done — ${data.table_count} table(s) found.`, "success");
+        showResults(data);
+      } catch (e) {
+        setStatus("Request failed: " + e.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    function setStatus(msg, type) {
+      status.textContent = msg;
+      status.className = type || "";
+    }
+
+    function showResults(data) {
+      // build download buttons
+      dlRow.innerHTML = "";
+
+      const jsonBtn = document.createElement("button");
+      jsonBtn.className = "dl-btn json-btn";
+      jsonBtn.textContent = `${data.doc_id}_tables.json`;
+      jsonBtn.onclick = () => { window.location = `/download/json/${data.doc_id}`; };
+      dlRow.appendChild(jsonBtn);
+
+      data.csv_files.forEach(name => {
+        const b = document.createElement("button");
+        b.className = "dl-btn";
+        b.textContent = name;
+        b.onclick = () => { window.location = `/download/csv/${data.doc_id}/${name}`; };
+        dlRow.appendChild(b);
+      });
+
+      // syntax-highlighted JSON preview
+      const raw = JSON.stringify(data.preview, null, 2);
+      preview.innerHTML = highlight(raw);
+
+      results.style.display = "block";
+      previewVisible = true;
+      preview.style.display = "block";
+      toggle.textContent = "Collapse";
+    }
+
+    function highlight(json) {
+      // escape HTML first
+      json = json.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return json.replace(
+        /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+        match => {
+          if (/^"/.test(match))  return /:$/.test(match) ? `<span class="jk">${match}</span>` : `<span class="js">${match}</span>`;
+          if (/true|false/.test(match)) return `<span class="jb">${match}</span>`;
+          if (/null/.test(match))       return `<span class="jl">${match}</span>`;
+          return `<span class="jn">${match}</span>`;
+        }
+      );
+    }
+  </script>
+</body>
+</html>
